@@ -1,0 +1,12 @@
+# Her bilgisayarda yeniden üretilir; anahtar ve şifre içerir
+lab/lab_anahtar
+lab/lab_anahtar.pub
+lab/olusan/
+
+# Teşhis betiğinin ürettiği raporlar (örnekler ornek-ciktilar/ içinde)
+raporlar/
+ag_rapor_*.txt
+
+# İndirilen imajlar
+*.ova
+*.iso

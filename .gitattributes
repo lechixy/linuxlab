@@ -1,0 +1,4 @@
+# Bash betikleri Linux'ta çalışır: Windows'ta da LF satır sonu korunmalı
+*.sh       text eol=lf
+*.sablon   text eol=lf
+*.ps1      text eol=crlf

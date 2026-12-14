@@ -1,0 +1,80 @@
+Ağ Teşhis Raporu
+Tarih   : 14.12.2026 15:33:32
+Makine  : istemci  |  Kullanıcı: root
+Hedef   : web.lab.local:80  |  DNS testi: google.com
+
+=== 0. Gerekli araçlar ===
+  [GEÇTİ] ip mevcut
+  [GEÇTİ] ss mevcut
+  [GEÇTİ] ping mevcut
+  [GEÇTİ] getent mevcut
+  [GEÇTİ] curl mevcut
+  [GEÇTİ] traceroute mevcut
+  [GEÇTİ] tcpdump mevcut
+  [GEÇTİ] dig mevcut
+
+=== 1. Ağ arayüzü (ip link / ip addr) ===
+          Tüm arayüzler:
+            lo               UNKNOWN        127.0.0.1/8 ::1/128 
+            enp0s3           UP             10.0.2.15/24 metric 100 fd17:625c:f037:2:a00:27ff:fe4f:243b/64 fe80::a00:27ff:fe4f:243b/64 
+            enp0s8           UP             192.168.56.20/24 fe80::a00:27ff:fedc:da0e/64 
+  [GEÇTİ] enp0s8 arayüzü açık (UP)
+  [GEÇTİ] enp0s8 IPv4 adresi: 192.168.56.20/24
+
+=== 2. Varsayılan ağ geçidi (ip route) ===
+            default via 10.0.2.2 dev enp0s3 proto dhcp src 10.0.2.15 metric 100 
+            1.0.0.1 via 10.0.2.2 dev enp0s3 proto dhcp src 10.0.2.15 metric 100 
+            1.1.1.1 via 10.0.2.2 dev enp0s3 proto dhcp src 10.0.2.15 metric 100 
+            10.0.2.0/24 dev enp0s3 proto kernel scope link src 10.0.2.15 metric 100 
+            10.0.2.2 dev enp0s3 proto dhcp scope link src 10.0.2.15 metric 100 
+            192.168.56.0/24 dev enp0s8 proto kernel scope link src 192.168.56.20 
+  [GEÇTİ] Ağ geçidi 10.0.2.2 yanıt veriyor
+
+=== 3. Hedef erişimi (ping / ip neigh) ===
+  [GEÇTİ] web.lab.local ping'e yanıt veriyor
+          rtt min/avg/max/mdev = 0.833/1.953/3.348/1.044 ms
+
+=== 4. Ad çözümleme (DNS) ===
+          /etc/resolv.conf nameserver: 127.0.0.53 
+          Etkin DNS sunucuları       : 1.0.0.1 1.1.1.1 fd17:625c:f037:2::3 
+  [GEÇTİ] google.com -> 142.250.150.139
+          dig @1.0.0.1 sorgu süresi: 112 ms
+  [GEÇTİ] Hedef adı web.lab.local -> 192.168.56.10
+          /etc/hosts kaydı: 192.168.56.10  web.lab.local sunucu
+
+=== 5. TCP port kontrolü (web.lab.local:80) ===
+  [GEÇTİ] Port 80 açık (TCP el sıkışması başarılı)
+
+=== 5b. Bu makinede dinleyen TCP portları (ss -tlnp) ===
+            State  Recv-Q Send-Q Local Address:Port Peer Address:PortProcess
+            LISTEN 0      4096   127.0.0.53%lo:53        0.0.0.0:*          
+            LISTEN 0      4096         0.0.0.0:22        0.0.0.0:*          
+            LISTEN 0      4096      127.0.0.54:53        0.0.0.0:*          
+            LISTEN 0      4096            [::]:22           [::]:*          
+
+=== 6. HTTP servis kontrolü (curl) ===
+  [GEÇTİ] HTTP 200 (0.007472s)
+
+=== 7. Yol izleme (traceroute) ===
+            traceroute to web.lab.local (192.168.56.10), 15 hops max, 60 byte packets
+             1  192.168.56.10  0.980 ms
+
+=== 8. Paket yakalama (tcpdump, 4s) ===
+            15:33:40.820780 IP 192.168.56.20 > 192.168.56.10: ICMP echo request, id 1214, seq 1, length 64
+            15:33:40.822316 IP 192.168.56.10 > 192.168.56.20: ICMP echo reply, id 1214, seq 1, length 64
+            15:33:40.838447 IP 192.168.56.20.54716 > 192.168.56.10.80: Flags [S], seq 3101146108, win 64240, options [mss 1460,sackOK,TS val 2920187853 ecr 0,nop,wscale 7], length 0
+            15:33:40.839191 IP 192.168.56.10.80 > 192.168.56.20.54716: Flags [S.], seq 240558552, ack 3101146109, win 65160, options [mss 1460,sackOK,TS val 3332415861 ecr 2920187853,nop,wscale 7], length 0
+            15:33:40.839336 IP 192.168.56.20.54716 > 192.168.56.10.80: Flags [.], ack 1, win 502, options [nop,nop,TS val 2920187854 ecr 3332415861], length 0
+            15:33:40.839555 IP 192.168.56.20.54716 > 192.168.56.10.80: Flags [P.], seq 1:77, ack 1, win 502, options [nop,nop,TS val 2920187854 ecr 3332415861], length 76: HTTP: GET / HTTP/1.1
+            15:33:40.840351 IP 192.168.56.10.80 > 192.168.56.20.54716: Flags [.], ack 77, win 509, options [nop,nop,TS val 3332415862 ecr 2920187854], length 0
+            15:33:40.845287 IP 192.168.56.10.80 > 192.168.56.20.54716: Flags [P.], seq 1:435, ack 77, win 509, options [nop,nop,TS val 3332415866 ecr 2920187854], length 434: HTTP: HTTP/1.1 200 OK
+            15:33:40.845315 IP 192.168.56.20.54716 > 192.168.56.10.80: Flags [.], ack 435, win 501, options [nop,nop,TS val 2920187860 ecr 3332415866], length 0
+            15:33:40.846206 IP 192.168.56.20.54716 > 192.168.56.10.80: Flags [F.], seq 77, ack 435, win 501, options [nop,nop,TS val 2920187861 ecr 3332415866], length 0
+            15:33:40.850242 IP 192.168.56.10.80 > 192.168.56.20.54716: Flags [F.], seq 435, ack 78, win 509, options [nop,nop,TS val 3332415871 ecr 2920187861], length 0
+            15:33:40.850491 IP 192.168.56.20.54716 > 192.168.56.10.80: Flags [.], ack 436, win 501, options [nop,nop,TS val 2920187865 ecr 3332415871], length 0
+            
+
+=== ÖZET ===
+  Geçti: 16   Uyarı: 0   Hata: 0
+
+Rapor kaydedildi: ./ag_rapor_20261214_153332.txt

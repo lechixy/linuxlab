@@ -1,0 +1,65 @@
+Ağ Teşhis Raporu
+Tarih   : 14.12.2026 15:39:09
+Makine  : istemci  |  Kullanıcı: root
+Hedef   : web.lab.local:80  |  DNS testi: google.com
+
+=== 0. Gerekli araçlar ===
+  [GEÇTİ] ip mevcut
+  [GEÇTİ] ss mevcut
+  [GEÇTİ] ping mevcut
+  [GEÇTİ] getent mevcut
+  [GEÇTİ] curl mevcut
+  [GEÇTİ] traceroute mevcut
+  [GEÇTİ] tcpdump mevcut
+  [GEÇTİ] dig mevcut
+
+=== 1. Ağ arayüzü (ip link / ip addr) ===
+          Tüm arayüzler:
+            lo               UNKNOWN        127.0.0.1/8 ::1/128 
+            enp0s3           UP             10.0.2.15/24 metric 100 fd17:625c:f037:2:a00:27ff:fe4f:243b/64 fe80::a00:27ff:fe4f:243b/64 
+            enp0s8           UP             192.168.56.20/24 fe80::a00:27ff:fedc:da0e/64 
+  [GEÇTİ] enp0s8 arayüzü açık (UP)
+  [GEÇTİ] enp0s8 IPv4 adresi: 192.168.56.20/24
+
+=== 2. Varsayılan ağ geçidi (ip route) ===
+            default via 10.0.2.2 dev enp0s3 proto dhcp src 10.0.2.15 metric 100 
+            1.0.0.1 via 10.0.2.2 dev enp0s3 proto dhcp src 10.0.2.15 metric 100 
+            1.1.1.1 via 10.0.2.2 dev enp0s3 proto dhcp src 10.0.2.15 metric 100 
+            10.0.2.0/24 dev enp0s3 proto kernel scope link src 10.0.2.15 metric 100 
+            10.0.2.2 dev enp0s3 proto dhcp scope link src 10.0.2.15 metric 100 
+            192.168.56.0/24 dev enp0s8 proto kernel scope link src 192.168.56.20 
+  [GEÇTİ] Ağ geçidi 10.0.2.2 yanıt veriyor
+
+=== 3. Hedef erişimi (ping / ip neigh) ===
+  [GEÇTİ] web.lab.local ping'e yanıt veriyor
+          rtt min/avg/max/mdev = 2.385/2.883/3.342/0.391 ms
+
+=== 4. Ad çözümleme (DNS) ===
+          /etc/resolv.conf nameserver: 192.168.56.53 
+          Etkin DNS sunucuları       : 192.168.56.53 
+  [HATA ] google.com çözülemedi
+          8.8.8.8'e IP ile erişim VAR ama ad çözülmüyor -> sorun DNS'te.
+  [UYARI] dig @192.168.56.53 yanıt vermedi (DNS sunucusuna erişilemiyor)
+  [GEÇTİ] Hedef adı web.lab.local -> 192.168.56.10
+          /etc/hosts kaydı: 192.168.56.10  web.lab.local sunucu
+
+=== 5. TCP port kontrolü (web.lab.local:80) ===
+  [GEÇTİ] Port 80 açık (TCP el sıkışması başarılı)
+
+=== 5b. Bu makinede dinleyen TCP portları (ss -tlnp) ===
+            State  Recv-Q Send-Q Local Address:Port Peer Address:PortProcess
+            LISTEN 0      4096   127.0.0.53%lo:53        0.0.0.0:*          
+            LISTEN 0      4096         0.0.0.0:22        0.0.0.0:*          
+            LISTEN 0      4096      127.0.0.54:53        0.0.0.0:*          
+            LISTEN 0      4096            [::]:22           [::]:*          
+
+=== 6. HTTP servis kontrolü (curl) ===
+  [GEÇTİ] HTTP 200 (0.010370s)
+
+=== ÖZET ===
+  Geçti: 15   Uyarı: 1   Hata: 1
+
+  Çözüm önerileri:
+   1. DNS sunucusu hatalı/erişilemez. /etc/resolv.conf veya 'resolvectl dns' kontrol edin; test: dig @8.8.8.8 google.com
+
+Rapor kaydedildi: ./ag_rapor_20261214_153909.txt

@@ -1,0 +1,13 @@
+#cloud-config
+hostname: __HOSTNAME__
+manage_etc_hosts: false
+users:
+  - name: ogrenci
+    groups: [sudo]
+    shell: /bin/bash
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    lock_passwd: false
+    plain_text_passwd: __SIFRE__
+    ssh_authorized_keys:
+      - __ANAHTAR__
+ssh_pwauth: true
