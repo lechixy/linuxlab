@@ -65,6 +65,7 @@ if (-not (Test-Path $anahtar)) {
     Start-Process ssh-keygen.exe -ArgumentList "-q -t ed25519 -N `"`" -C lab -f `"$anahtar`"" -Wait -NoNewWindow
     if (-not (Test-Path $anahtar)) { throw "ssh-keygen anahtar üretemedi." }
 }
+& icacls.exe $anahtar /inheritance:r /grant:r "$($env:USERDOMAIN)\$($env:USERNAME):F" *> $null   # ssh.exe herkese açık anahtarı reddeder
 $acik = (Get-Content "$anahtar.pub" -Raw).Trim()
 
 New-Item -ItemType Directory -Force $olusan | Out-Null

@@ -51,6 +51,8 @@ Ardından [KILAVUZ.md](KILAVUZ.md) adımlarını izleyin.
 
 ## Etkileşimli gösterim: `sunum.sh`
 
+**Tek tıkla başlatma:** kök klasördeki **`sunum_baslat.cmd`** dosyasına çift tıklayın. VM'leri arka planda açar, SSH ile erişilebilir olmalarını bekler ve önceki denemeden kalan bir arıza varsa düzeltir. Ardından istemciye bağlanıp `sunum.sh` menüsünü açar. Gösterim bitince VM'leri kapatmayı sorar. Senaryo vermek için: `sunum_baslat.cmd -Senaryo hepsi` (ayrıntılı mod için `-Tam` ekleyin).
+
 Kılavuzdaki adımları elle, üç terminal arasında kopyala-yapıştır yaparak uygulamak hem uzun sürer hem de çıktılardaki kısaltma ve sayılar ilk bakışta anlamsızdır. `sunum.sh` aynı adımları kılavuz sırasıyla tek pencerede çalıştırır. Her adımda gösterilenler:
 
 - ne yapıldığı ve hangi makinede (💻 istemci / 🖥️ sunucu) hangi komutun çalıştığı,

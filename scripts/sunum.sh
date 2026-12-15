@@ -36,6 +36,9 @@ BETIK=~/scripts
 SUNUCU_SSH=sunucu-yonetim          # ~/.ssh/config içindeki ad (vm_olustur.ps1 hazırlar)
 AKTIF_ARIZA=""
 ADIM_NO=0
+KURU=0                 # 1: senaryo yalnızca adım başlıklarını toplamak için "kuru" çalışır
+ADIMLAR=()             # bölümdeki adım başlıkları (ilerleme listesi için)
+BOLUM_AD=""; BOLUM_ACK=""; BOLUM_NO=0; BOLUM_TOPLAM=1
 
 # ---------------------------------------------------------------- görünüm
 if [[ -t 1 ]]; then
@@ -44,11 +47,34 @@ if [[ -t 1 ]]; then
 else K= S= R= MAVI= YESIL= KIRMIZI= SARI= MOR=; fi
 CIZGI="────────────────────────────────────────────────────────────────"
 
-bolum() {   # büyük başlık
-    clear 2>/dev/null || true
-    printf '\n%s━━━ %s ━━━%s\n' "$K$MAVI" "$1" "$R"
-    [[ -n ${2:-} ]] && printf '%s\n' "$2"
+# Ekranın üstü: hangi bölümdeyiz, kaçıncı adımdayız, bölümün tüm adımları
+ust_bilgi() {
+    clear 2>/dev/null || printf '\n\n'
+    local konum="" i
+    (( BOLUM_TOPLAM > 1 )) && konum="Bölüm $BOLUM_NO/$BOLUM_TOPLAM"
+    (( ADIM_NO > 0 )) && konum="${konum:+$konum  ·  }Adım $ADIM_NO/${#ADIMLAR[@]}"
+    printf '%s━━━ %s ━━━%s   %s%s%s\n' "$K$MAVI" "$BOLUM_AD" "$R" "$K" "$konum" "$R"
+    printf '%s%s%s\n\n' "$S" "$BOLUM_ACK" "$R"
+    for i in "${!ADIMLAR[@]}"; do
+        if   (( i + 1 <  ADIM_NO )); then printf '  %s✔ %d. %s%s\n' "$S$YESIL" $((i+1)) "${ADIMLAR[i]}" "$R"
+        elif (( i + 1 == ADIM_NO )); then printf '  %s▶ %d. %s%s\n' "$K$SARI" $((i+1)) "${ADIMLAR[i]}" "$R"
+        else printf '  %s· %d. %s%s\n' "$S" $((i+1)) "${ADIMLAR[i]}" "$R"; fi
+    done
+}
+
+bolum() {   # bölüm başlangıcı: başlık, açıklama ve yapılacak adımların listesi
+    BOLUM_AD=$1; BOLUM_ACK=${2:-}
+    (( KURU )) && return 0
     ADIM_NO=0
+    ust_bilgi
+    bekle
+}
+
+# Senaryoyu önce kuru çalıştırıp adım listesini çıkarır, sonra gerçekten çalıştırır
+calistir() {
+    BOLUM_NO=$((BOLUM_NO + 1))
+    KURU=1; ADIMLAR=(); "$1"
+    KURU=0; AKTIF_ARIZA=""; "$1"
 }
 
 bekle() {
@@ -130,16 +156,91 @@ tcpdump_cevir() {
     done
 }
 
+# ---------------------------------------------------------------- parametre açıklamaları
+# Komuttaki araçları ve seçenekleri izleyicinin anlayacağı dille açıklar
+pa() { printf '      %s%-22s%s %s\n' "$SARI" "$1" "$R" "$2"; }
+parametreler() {
+    local k=$1 f
+    printf '    %sParametreler:%s\n' "$S" "$R"
+    [[ $k == sudo* ]]               && pa "sudo" "yönetici (root) yetkisiyle çalıştır"
+    # ip
+    [[ $k == *"ip -br addr"* ]]     && pa "ip -br addr show" "ağ kartlarının adreslerini kısa (özet) biçimde göster"
+    [[ $k == *"ip route"* ]]        && pa "ip route" "yönlendirme tablosu: paket hangi yoldan gidecek"
+    [[ $k == *"grep default"* ]]    && pa "grep default" "yalnızca varsayılan yol (ağ geçidi) satırını al"
+    [[ $k == *"ip neigh show"* ]]   && pa "ip neigh show" "ARP tablosu: IP adresi → kart (MAC) adresi eşleşmesi"
+    [[ $k == *"enp0s8"* && $k != *tcpdump* && $k != *flush* ]] && pa "enp0s8" "laboratuvar ağına bağlı ağ kartı"
+    # ping
+    if [[ $k == ping* ]]; then
+        pa "ping" "hedefe “orada mısın?” paketi (ICMP) gönderir"
+        [[ $k =~ -c\ ([0-9]+) ]]    && pa "-c ${BASH_REMATCH[1]}" "${BASH_REMATCH[1]} paket gönder, sonra dur"
+        [[ $k == *"-W 1"* ]]        && pa "-W 1" "her cevap için en çok 1 saniye bekle"
+        [[ $k == *"web.lab.local"* ]] && pa "web.lab.local" "sunucunun adı (DNS ile 192.168.56.10'a çevrilir)"
+        [[ $k == *"8.8.8.8"* ]]     && pa "8.8.8.8" "internette hep açık bir adres (Google DNS): adla değil adresle deniyoruz"
+        [[ $k == *"google.com"* ]]  && pa "google.com" "adla deniyoruz: önce DNS'in bu adı adrese çevirmesi gerekir"
+    fi
+    # ss
+    if [[ $k == *"ss -tlnp"* ]]; then
+        pa "ss -tlnp" "açık portları listeler: -t TCP · -l yalnızca dinleyenler · -n port numarası · -p hangi program"
+        pa "grep ':80 '" "yalnızca 80 numaralı port (web) satırını al"
+    fi
+    # tcpdump
+    if [[ $k == *tcpdump* ]]; then
+        pa "tcpdump" "ağ kartından geçen paketleri yakalar"
+        pa "timeout 6" "6 saniye sonra kendiliğinden durur"
+        pa "-i enp0s8" "laboratuvar ağ kartını dinle"
+        pa "-nn -t -l" "adları/portları çevirme · saati yazma · satır satır yaz"
+        if [[ $k =~ -l\ \'([^\']+)\' ]] || [[ $k =~ -l\ ([a-z]+)\  ]]; then
+            f=${BASH_REMATCH[1]}
+            case $f in
+                "tcp port 80")        pa "'$f'" "filtre: yalnızca web (TCP 80) paketleri" ;;
+                arp)                  pa "$f" "filtre: yalnızca ARP (“bu IP kimde?”) paketleri" ;;
+                "arp or udp port 53") pa "'$f'" "filtre: ARP ve DNS (UDP 53) paketleri" ;;
+                *)                    pa "'$f'" "filtre" ;;
+            esac
+        fi
+        pa "& ... ; wait" "yakalama arka planda sürerken isteği gönder, bitmesini bekle"
+    fi
+    # curl
+    [[ $k == *"curl -s -o /dev/null"* ]] && pa "curl -s -o /dev/null" "web sayfasını iste; sessiz çalış, içeriği ekrana basma"
+    [[ $k == *"curl -sS"* ]]        && pa "curl -sS" "web sayfasını iste; -s ilerleme çubuğu yok · -S hata olursa göster"
+    [[ $k == *"curl -sI"* ]]        && pa "curl -sI" "yalnızca cevabın başlığını iste (-I)"
+    [[ $k == *"head -1"* ]]         && pa "head -1" "yalnızca ilk satır: durum kodu (200 = başarılı)"
+    # nc
+    [[ $k == *"nc -zv -w 3"* ]]     && pa "nc -zv -w 3 IP 80" "80 numaralı porta bağlanmayı dene: -z veri gönderme · -v sonucu yaz · -w 3 en çok 3 sn bekle"
+    # traceroute
+    [[ $k == *traceroute* ]]        && pa "traceroute -n -w 1" "paketin geçtiği durakları göster: -n adları çevirme · -w 1 durak başına 1 sn bekle"
+    # dig
+    if [[ $k == *dig* ]]; then
+        pa "dig" "DNS sunucusuna doğrudan “bu adın adresi ne?” diye sorar"
+        [[ $k == *"@8.8.8.8"* ]]    && pa "@8.8.8.8" "ayarlı DNS yerine bu sunucuya (Google DNS) sor"
+        [[ $k == *"+short"* ]]      && pa "+short" "yalnızca cevabı (IP adresini) yaz"
+        [[ $k == *"+tries=1"* ]]    && pa "+tries=1 +time=2" "1 kez dene, 2 saniye bekle"
+        [[ $k == *"grep"*"status"* ]] && pa "grep status" "yalnızca sonuç satırı (NOERROR = başarılı)"
+    fi
+    [[ $k == *resolv.conf* ]]       && pa "/etc/resolv.conf" "sistemin kullandığı DNS sunucusu ayarı"
+    [[ $k == *"systemctl is-active"* ]] && pa "systemctl is-active" "nginx servisi çalışıyor mu? (active / inactive)"
+    # kendi betiklerimiz
+    [[ $k == *ag_teshis.sh* ]]      && pa "ag_teshis.sh -t HEDEF" "kendi teşhis betiğimiz; -t: kontrol edilecek hedef"
+    if [[ $k =~ ariza\.sh\ (olustur|duzelt)\ ([a-z]+) ]]; then
+        pa "ariza.sh ${BASH_REMATCH[1]} ${BASH_REMATCH[2]}" "kendi betiğimiz: $([[ ${BASH_REMATCH[1]} == olustur ]] && echo "arızayı oluştur" || echo "arızayı geri al") (${BASH_REMATCH[2]} senaryosu)"
+    fi
+    return 0
+}
+
 # ---------------------------------------------------------------- adım çalıştırıcı
 # adim <istemci|sunucu> <ne yapıyoruz> <komut> <yorum-fonksiyonu> [gösterim: ham|tcpdump|teshis]
 CIKTI=""; KOD=0
 adim() {
     local rol=$1 ne=$2 komut=$3 yorum=$4 gosterim=${5:-ham} simge
+    if (( KURU )); then ADIMLAR+=("$ne"); return 0; fi
     ADIM_NO=$((ADIM_NO + 1))
+    ust_bilgi
     [[ $rol == sunucu ]] && simge="🖥️  sunucu" || simge="💻 istemci"
-    printf '\n%s[%d] %s%s\n' "$K" "$ADIM_NO" "$ne" "$R"
+    printf '\n%s%s%s\n' "$S" "$CIZGI" "$R"
+    printf '%s[%d] %s%s\n' "$K" "$ADIM_NO" "$ne" "$R"
     printf '    Makine : %s\n' "$simge"
     printf '    Komut  : %s%s%s\n' "$SARI" "$komut" "$R"
+    parametreler "$komut"
     printf '%s%s%s\n' "$S" "$CIZGI" "$R"
     if [[ $rol == sunucu ]]; then
         CIKTI=$(ssh -n "$SUNUCU_SSH" "$komut" 2>&1); KOD=$?
@@ -255,7 +356,7 @@ senaryo_ip() {
     adim sunucu "🔧 Arızayı oluştur" "sudo ~/scripts/ariza.sh olustur ip" y_ip_olustur && AKTIF_ARIZA=ip
     # İstemci sunucunun kart adresini birkaç saniye önbellekte (ARP) tutar; gerçek hayatta bu kayıt
     # kendiliğinden düşer. Gösterimde beklememek için önbellekteki kaydı siliyoruz.
-    sudo ip neigh flush to 192.168.56.10 dev enp0s8 2>/dev/null || true
+    (( KURU )) || sudo ip neigh flush to 192.168.56.10 dev enp0s8 2>/dev/null || true
     adim istemci "Belirti: sunucuya ping" "ping -c 3 -W 1 192.168.56.10" y_ip_ping
     adim istemci "Paketlere bakalım (tcpdump, ARP)" \
         "$TCPDUMP arp & sleep 2; nc -zv -w 3 192.168.56.10 80; wait" y_ip_arp tcpdump
@@ -312,10 +413,11 @@ if [[ -z $SECIM ]]; then
 fi
 
 case $SECIM in
-    normal) normal ;;
-    ip)     senaryo_ip ;;
-    dns)    senaryo_dns ;;
-    servis) senaryo_servis ;;
-    hepsi)  normal; senaryo_ip; senaryo_dns; senaryo_servis ;;
+    normal) calistir normal ;;
+    ip)     calistir senaryo_ip ;;
+    dns)    calistir senaryo_dns ;;
+    servis) calistir senaryo_servis ;;
+    hepsi)  BOLUM_TOPLAM=4
+            calistir normal; calistir senaryo_ip; calistir senaryo_dns; calistir senaryo_servis ;;
 esac
 printf '\n%s✅ Gösterim bitti. Laboratuvar normal durumda.%s\n' "$K$YESIL" "$R"
